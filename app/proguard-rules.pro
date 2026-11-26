@@ -1,1 +1,5 @@
-# 이 앱은 웹 화면과 주고받는 코드가 없어서 따로 지킬 규칙이 없어요.
+# 웹 화면에서 부르는 이미지 저장·공유 함수는 이름을 바꾸지 않아요.
+-keepattributes JavascriptInterface
+-keepclassmembers class com.drape.mannequin3d.MainActivity$ImageBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}

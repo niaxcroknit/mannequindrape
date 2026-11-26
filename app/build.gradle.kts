@@ -26,8 +26,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // 업데이트를 올릴 때마다 versionCode는 1씩 올려요. versionName은 사람이 읽는 버전 이름이에요.
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     signingConfigs {

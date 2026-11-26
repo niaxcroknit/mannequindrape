@@ -51,6 +51,8 @@ header p{margin:0;color:var(--muted);max-width:60ch;font-size:13px}
 .legend span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .legend i{display:inline-block;width:14px;height:0;border-top:3px solid currentColor}
 .legend i.d{border-top-style:dashed}
+.sharebtn{border:1px solid var(--ink);background:var(--ink);color:var(--panel);border-radius:999px;padding:3px 11px;font:600 12px var(--f-body);cursor:pointer;white-space:nowrap}
+.sharebtn:focus-visible{outline:2px solid var(--tape);outline-offset:2px}
 .sizebtn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:3px 10px;font:500 12px var(--f-body);cursor:pointer}
 #fig{flex:1;min-height:0;padding:4px 6px 6px}
 #fig svg{width:100%;height:100%;display:block}
@@ -115,6 +117,29 @@ details{border-top:1px solid var(--line);padding-top:10px}
 details>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);list-style-position:inside}
 details[open]>summary{margin-bottom:10px}
 details .inner{display:flex;flex-direction:column;gap:13px}
+.guide{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
+.guide svg{width:100%;max-width:280px;height:auto;align-self:center;display:block}
+.guide ol{margin:0;padding-left:20px;font-size:13px;display:flex;flex-direction:column;gap:5px}
+.guide .tip{font-size:12px;color:var(--muted);margin:0}
+.closet{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:10px}
+.saverow{display:flex;gap:8px;align-items:center}
+.saverow .txt{flex:1}
+.btn{border:1px solid var(--ink);background:var(--ink);color:var(--panel);border-radius:8px;padding:8px 12px;font:600 13px var(--f-body);cursor:pointer;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.sm{padding:5px 10px;font-size:12px}
+.btn.warn{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn:focus-visible{outline:2px solid var(--tape);outline-offset:2px}
+.citem{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:9px 11px;border:1px solid var(--line);border-radius:8px}
+.citem .nm{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.citem .meta{font-size:12px;color:var(--muted)}
+.citem .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal .box{background:var(--panel);color:var(--ink);border-radius:14px;max-width:420px;width:100%;max-height:calc(100% - 32px);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.modal h3{margin:0;font-size:16px}
+.modal img{width:100%;border-radius:8px;border:1px solid var(--line);display:block}
+.modal .row2{display:flex;gap:8px;flex-wrap:wrap}
+.modal .row2 .btn{flex:1 1 120px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:9px 16px;border-radius:999px;font-size:13px;z-index:60;max-width:calc(100% - 32px);text-align:center}
 .altbox{border:1px dashed var(--c-alt);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:11px}
 .check{display:flex;align-items:center;gap:8px;font-weight:600}
 .check input{width:18px;height:18px;accent-color:var(--c-alt)}
@@ -156,6 +181,7 @@ details .inner{display:flex;flex-direction:column;gap:13px}
     <section class="panel stage" id="stage" aria-label="착용 그림">
       <div class="stagebar">
         <div class="legend" id="legend"></div>
+        <button class="sharebtn" type="button" id="sharebtn">이미지 저장·공유</button>
         <button class="sizebtn" type="button" id="sizebtn">그림 크게</button>
       </div>
       <div id="fig"></div>
@@ -188,7 +214,7 @@ function defState(){return {v:5,tab:'body',big:false,body:{...DEF_BODY},
   top:{on:true,kind:'long',...TOP_KIND.long,alt:{on:false,len:72,sl:60}},
   outer:{on:false,...OUTER_DEF,alt:{on:false,len:110,sl:60}},
   bot:{on:true,kind:'pants',...BOT_KIND.pants,at:'waist',alt:{on:false,len:102}},
-  refs:[]}}
+  refs:[],closet:[]}}
 
 /* ---------- 저장 · 이전 버전 값 이어받기 ---------- */
 function merge(d,s){for(const k in s){const v=s[k];if(v&&typeof v==='object'&&!Array.isArray(v)&&d[k]&&typeof d[k]==='object')d[k]=merge(d[k],v);else if(v!==undefined)d[k]=v}return d}
@@ -550,6 +576,8 @@ function paneBody(p){const B=state.body;
   p.appendChild(hp);
   const cr=numField('b-crotch','가랑이 높이','바닥 → 가랑이(몸). 내 바지 인심(안쪽 길이)으로 재면 그 값에 2cm를 더해 넣으세요.',B.crotch,55,100,v=>{B.crotch=v;B.crotchAuto=false;autoNote();update()});
   p.appendChild(cr);
+  p.insertBefore(guideToggle('hps'),cr);
+  p.appendChild(guideToggle('crotch'));
   const an=el('<p class="note" id="autonote"></p>');p.appendChild(an);
   p.appendChild(numField('b-arm','팔길이','어깨 끝 뼈 → 손목뼈',B.arm,40,75,v=>{B.arm=v;update()}));
   p.appendChild(numField('b-heel','신발 굽','맨발이면 0. 굽만큼 몸이 올라가고 바지 끌림이 줄어요.',B.heel,0,15,v=>{B.heel=v;update()}));
@@ -567,6 +595,70 @@ function autoNote(){const n=document.getElementById('autonote');if(!n)return;con
   if(parts.length){n.append(`${parts.join('·')} 높이는 지금 키로 추정한 값이에요. 직접 재서 넣으면 기장이 가장 정확해져요.`)}
   else{n.append('직접 잰 값을 쓰고 있어요. ');const bt=el('<button type="button" class="linkbtn">키로 다시 추정</button>');bt.onclick=()=>{B.hpsAuto=B.crotchAuto=true;B.hps=Math.round(B.h*0.82*2)/2;B.crotch=Math.round(B.h*0.456*2)/2;setVal('b-hps',B.hps);setVal('b-crotch',B.crotch);autoNote();update()};n.appendChild(bt)}}
 
+
+/* ---------- 재는 법 안내 ---------- */
+const GUIDE={
+  hps:{title:'목옆점 높이 재는 법',
+    steps:['신발을 벗고 벽에 등을 대고 똑바로 서요.','거울을 보며 목 옆에서 어깨선이 시작되는 곳을 찾아요. 고개를 옆으로 살짝 기울이면 접히는 지점이에요.','그 높이에 맞춰 벽에 마스킹테이프나 포스트잇을 붙여요.','벽에서 떨어져서 바닥부터 표시까지 줄자로 재요.'],
+    tip:'혼자 재기 어려우면 키로 추정한 값(키 × 0.82)을 그대로 써도 돼요. 상의·아우터 기장이 1~2cm 다를 수 있어요.'},
+  crotch:{title:'가랑이 높이 재는 법',
+    steps:['신발을 벗고 벽에 등을 대고 서요. 발은 어깨너비보다 조금 좁게 벌려요.','두꺼운 책을 세로로 세워 다리 사이에 끼우고, 가랑이에 살짝 닿을 때까지 올려요. 책 등은 벽에 닿게 해요.','책 윗면이 벽에 닿는 곳에 표시해요.','바닥부터 표시까지 줄자로 재요.'],
+    tip:'잘 맞는 바지의 인심(안쪽 솔기 길이)에 2cm를 더해도 비슷해요.'}};
+function guideSvg(kind){const B=state.body,k=200/170,Y=cm=>200-cm*k*(160/B.h);
+  const ty=kind==='hps'?Y(B.hps):Y(B.crotch),px=kind==='hps'?125.5:120,val=kind==='hps'?B.hps:B.crotch;
+  let ticks='';for(let cm=0;cm<=B.h;cm+=10){const y=Y(cm);if(y<ty-1)break;ticks+=`<line x1="34" y1="${y.toFixed(1)}" x2="${cm%50===0?42:39}" y2="${y.toFixed(1)}" stroke="var(--tape)" stroke-width="1"/>`}
+  const body='var(--muted)';
+  const fig=`<g fill="${body}" fill-opacity=".38">
+    <ellipse cx="120" cy="25" rx="11" ry="14"/>
+    <rect x="115" y="37" width="10" height="22" rx="3"/>
+    <path d="M115,56 C110,58 100,60 96,64 L94,72 L97,96 L100,112 C101,118 104,122 110,122 L120,124 L130,122 C136,122 139,118 140,112 L143,96 L146,72 L144,64 C140,60 130,58 125,56 Z"/>
+    <path d="M95,66 L88,104 L86,133 L92,134 L96,106 L101,74 Z"/><path d="M145,66 L152,104 L154,133 L148,134 L144,106 L139,74 Z"/>
+    <path d="M104,118 L102,160 L104,198 L113,198 L116,160 L119,125 Z"/><path d="M136,118 L138,160 L136,198 L127,198 L124,160 L121,125 Z"/></g>`;
+  const book=kind==='crotch'?`<rect x="113.5" y="${(ty).toFixed(1)}" width="13" height="42" rx="1.5" fill="var(--tape-soft)" stroke="var(--tape)" stroke-width="1.2"/>`:'';
+  const label=kind==='hps'?'목옆점':'가랑이';
+  return `<svg viewBox="0 0 200 212" role="img" aria-label="${GUIDE[kind].title} 그림">
+    <line x1="10" y1="200" x2="190" y2="200" stroke="var(--muted)" stroke-width="1"/>
+    ${fig}${book}
+    <rect x="30" y="${ty.toFixed(1)}" width="12" height="${(200-ty).toFixed(1)}" fill="var(--tape-soft)" stroke="var(--tape)" stroke-width="1"/>${ticks}
+    <line x1="42" y1="${ty.toFixed(1)}" x2="${px-5}" y2="${ty.toFixed(1)}" stroke="var(--tape)" stroke-width="1.2" stroke-dasharray="3 2"/>
+    <circle cx="${px}" cy="${ty.toFixed(1)}" r="4.2" fill="var(--tape)" stroke="var(--panel)" stroke-width="1.4"/>
+    <text x="${px+9}" y="${(ty-6).toFixed(1)}" font-size="10" font-weight="700" fill="var(--ink)" font-family="var(--f-body)">${label}</text>
+    <text x="36" y="${(ty-5).toFixed(1)}" font-size="9.5" font-weight="600" fill="var(--tape)" font-family="var(--f-mono)" text-anchor="middle">${val}cm</text>
+    <text x="36" y="210" font-size="8" fill="var(--muted)" font-family="var(--f-body)" text-anchor="middle">바닥</text></svg>`}
+function guideToggle(kind){const wrap=el('<div style="display:flex;flex-direction:column;gap:10px;margin-top:-6px"></div>');
+  const bt=el(`<button type="button" class="linkbtn" aria-expanded="false" style="align-self:flex-start">${GUIDE[kind].title} 보기</button>`);
+  const box=el(`<div class="guide" hidden></div>`);
+  bt.onclick=()=>{const open=box.hidden;box.hidden=!open;bt.setAttribute('aria-expanded',open);bt.textContent=GUIDE[kind].title+(open?' 접기':' 보기');
+    if(open){const g=GUIDE[kind];box.innerHTML=guideSvg(kind)+`<ol>${g.steps.map(t=>`<li>${t}</li>`).join('')}</ol><p class="tip">${g.tip}</p>`}};
+  wrap.appendChild(bt);wrap.appendChild(box);return wrap}
+
+/* ---------- 옷 보관함 ---------- */
+const CLOSET_KEYS={top:['kind','len','sh','ch','sl'],outer:['len','sh','ch','sl'],bot:['kind','len','wa','rise','th','hem','at']};
+function closetMeta(cat,d){if(cat==='bot')return d.kind==='skirt'?`스커트 · 총장 ${d.len}cm`:`바지 · 총장 ${d.len}cm · 밑위 ${d.rise}cm`;
+  return `${cat==='top'?(d.kind==='short'?'반소매':'긴소매'):'아우터'} · 총장 ${d.len}cm · 소매 ${d.sl}cm`}
+function closetBox(cat){const g=state[cat],box=el('<div class="closet"></div>');
+  box.appendChild(lab('보관함'));
+  if(g.on){const row=el(`<div class="saverow"><label for="${cat}-save-name" class="label" style="position:absolute;left:-9999px">저장할 이름</label><input id="${cat}-save-name" class="txt" type="text" maxlength="20" placeholder="이름 (예: 블랙 롱코트)"><button type="button" class="btn">지금 옷 저장</button></div>`);
+    const inp=row.querySelector('input');
+    row.querySelector('button').onclick=()=>{const d={};CLOSET_KEYS[cat].forEach(k=>{if(g[k]!==undefined)d[k]=g[k]});
+      const name=inp.value.trim()||closetMeta(cat,d).split(' · ').slice(0,2).join(' ');
+      state.closet.unshift({id:Date.now(),cat,name,data:d});if(state.closet.length>40)state.closet.length=40;
+      save();renderPane();toast(`'${name}' 보관함에 저장했어요`)};
+    box.appendChild(row)}
+  const items=state.closet.filter(i=>i.cat===cat);
+  if(!items.length)box.appendChild(note('고민 중인 옷을 이름 붙여 저장해 두면 여기서 다시 입혀 보거나 B안으로 비교할 수 있어요.'));
+  items.forEach(it=>{const c=el(`<div class="citem"><div class="nm">${esc(it.name)}</div><div class="meta">${closetMeta(cat,it.data)}</div><div class="acts"></div></div>`);
+    const acts=c.querySelector('.acts'),mk=(t,cls,fn)=>{const b=el(`<button type="button" class="btn sm ${cls}">${t}</button>`);b.onclick=fn;acts.appendChild(b);return b};
+    mk('입혀 보기','',()=>{Object.assign(g,{on:true},it.data);delete g.label;renderPane();update();toast(`'${it.name}' 입혔어요`)});
+    const sameKind=cat!=='bot'||(g.on&&g.kind===it.data.kind);
+    if(g.on&&sameKind)mk('B안으로 비교','ghost',()=>{g.alt={...g.alt,on:true,len:it.data.len};if(it.data.sl!==undefined)g.alt.sl=it.data.sl;renderPane();update();toast(`'${it.name}' B안으로 겹쳤어요`)});
+    const del=mk('삭제','ghost',()=>{if(del.dataset.armed){state.closet=state.closet.filter(x=>x.id!==it.id);save();renderPane();return}
+      del.dataset.armed='1';del.textContent='한 번 더 누르면 삭제';del.className='btn sm warn';setTimeout(()=>{if(del.isConnected){delete del.dataset.armed;del.textContent='삭제';del.className='btn sm ghost'}},3000)});
+    box.appendChild(c)});
+  return box}
+let toastT=0;function toast(msg){let t=document.getElementById('toast');if(!t){t=el('<div class="toast" id="toast" role="status" aria-live="polite"></div>');document.body.appendChild(t)}
+  t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},2400)}
+
 function altBox(g,key,withSleeve){const box=el('<div class="altbox"></div>');
   const ck=el(`<label class="check"><input type="checkbox" id="${key}-alt-on" ${g.alt.on?'checked':''}>B안과 비교하기</label>`);
   box.appendChild(ck);
@@ -578,23 +670,23 @@ function altBox(g,key,withSleeve){const box=el('<div class="altbox"></div>');
   return box}
 function paneTop(p){const g=state.top;
   p.appendChild(chips({off:{label:'안 입음'},long:{label:'긴소매'},short:{label:'반소매'}},g.on?g.kind:'off',k=>{if(k==='off')g.on=false;else{const keepAlt=g.alt;Object.assign(g,{on:true,kind:k},TOP_KIND[k]);g.alt={...keepAlt,len:TOP_KIND[k].len+6,sl:TOP_KIND[k].sl}}delete g.label;renderPane();update()}));
-  if(!g.on)return p.appendChild(note('셔츠·티셔츠·니트처럼 맨 안에 입는 옷이에요.'));
+  if(!g.on){p.appendChild(note('셔츠·티셔츠·니트처럼 맨 안에 입는 옷이에요.'));p.appendChild(closetBox('top'));return}
   p.appendChild(numField('t-len','총장','목옆점 → 밑단',g.len,5,220,v=>{g.len=v;update()}));
   p.appendChild(numField('t-sl','소매길이','어깨 솔기 → 소매 끝',g.sl,0,95,v=>{g.sl=v;update()}));
   p.appendChild(numField('t-sh','어깨너비','솔기 → 솔기 (소매 시작 위치가 달라져요)',g.sh,25,80,v=>{g.sh=v;update()}));
   p.appendChild(details('가슴단면 (핏 판정)',[numField('t-ch','가슴단면','겨드랑이 아래, 한쪽 면',g.ch,30,90,v=>{g.ch=v;update()})]));
-  p.appendChild(altBox(g,'t',true))}
+  p.appendChild(altBox(g,'t',true));p.appendChild(closetBox('top'))}
 function paneOuter(p){const g=state.outer;
   p.appendChild(chips({off:{label:'안 입음'},on:{label:'입음'}},g.on?'on':'off',k=>{g.on=k==='on';renderPane();update()}));
-  if(!g.on)return p.appendChild(note('코트·재킷·카디건처럼 상의 위에 걸치는 옷이에요. 상의와 같이 입히면 이너가 얼마나 보이는지 알려줘요.'));
+  if(!g.on){p.appendChild(note('코트·재킷·카디건처럼 상의 위에 걸치는 옷이에요. 상의와 같이 입히면 이너가 얼마나 보이는지 알려줘요.'));p.appendChild(closetBox('outer'));return}
   p.appendChild(numField('o-len','총장','목옆점 → 밑단',g.len,20,220,v=>{g.len=v;update()}));
   p.appendChild(numField('o-sl','소매길이','어깨 솔기 → 소매 끝',g.sl,0,95,v=>{g.sl=v;update()}));
   p.appendChild(numField('o-sh','어깨너비','솔기 → 솔기',g.sh,25,80,v=>{g.sh=v;update()}));
   p.appendChild(details('가슴단면 (핏 판정)',[numField('o-ch','가슴단면','겨드랑이 아래, 한쪽 면',g.ch,30,100,v=>{g.ch=v;update()})]));
-  p.appendChild(altBox(g,'o',true))}
+  p.appendChild(altBox(g,'o',true));p.appendChild(closetBox('outer'))}
 function paneBot(p){const g=state.bot;
   p.appendChild(chips({off:{label:'안 입음'},pants:{label:'바지'},skirt:{label:'스커트'}},g.on?g.kind:'off',k=>{if(k==='off')g.on=false;else{const keepAlt=g.alt;Object.assign(g,{on:true,kind:k},BOT_KIND[k]);g.alt={...keepAlt,len:BOT_KIND[k].len+4}}delete g.label;renderPane();update()}));
-  if(!g.on)return;
+  if(!g.on){p.appendChild(closetBox('bot'));return}
   p.appendChild(numField('p-len','총장','허리 윗단 → 밑단 (옆선)',g.len,10,140,v=>{g.len=v;update()}));
   if(g.kind==='pants'){
     p.appendChild(numField('p-rise','밑위','가랑이 솔기 → 허리 윗단. 허리 높이가 정해져요.',g.rise,15,45,v=>{g.rise=v;update()}));
@@ -608,7 +700,7 @@ function paneBot(p){const g=state.bot;
     p.appendChild(details('허리·밑단 단면 (핏 판정)',[
       numField('p-wa','허리단면','한쪽 면',g.wa,20,70,v=>{g.wa=v;update()}),
       numField('p-hem','밑단단면','한쪽 면',g.hem,20,120,v=>{g.hem=v;update()})]))}
-  p.appendChild(altBox(g,'p',false))}
+  p.appendChild(altBox(g,'p',false));p.appendChild(closetBox('bot'))}
 const REF_CAT={top:{label:'상의'},outer:{label:'아우터'},pants:{label:'바지'},skirt:{label:'스커트'}};
 function paneRefs(p){
   p.appendChild(note('실제로 입어 봐서 기장을 아는 옷을 넣어 두세요. 초록 점선으로 표시되고, 새 옷이 이 옷보다 몇 cm 길고 짧은지 결과에 나와요.'));
@@ -641,6 +733,59 @@ function draw(){if(!lastC||!imgReady)return;
   let s=1,out=drawIllo(state,lastC,IB,s,onlyK);
   for(let i=0;i<3;i++){const ppu=Math.min(w/out.w,h/out.h),ns=clamp(Math.min(12/(2.8*ppu),out.sCap),1,4);if(Math.abs(ns-s)<0.04)break;s=ns;out=drawIllo(state,lastC,IB,s,onlyK)}
   figEl.innerHTML=out.svg}
+
+/* ---------- 이미지 저장 · 공유 ---------- */
+const shareBtn=document.getElementById('sharebtn');
+const SVG_PROPS=['fill','stroke','stroke-width','stroke-dasharray','stroke-linecap','stroke-linejoin','opacity','fill-opacity','stroke-opacity','font-family','font-size','font-weight'];
+async function figureImage(){const svg=figEl.querySelector('svg');if(!svg)return null;
+  const clone=svg.cloneNode(true),src=svg.querySelectorAll('*'),dst=clone.querySelectorAll('*');
+  src.forEach((e,i)=>{const d=dst[i];if(!d.removeAttribute)return;const cs=getComputedStyle(e);let st='';
+    SVG_PROPS.forEach(pr=>{const v=cs.getPropertyValue(pr);if(v&&v!=='normal')st+=`${pr}:${v};`});d.setAttribute('style',st);d.removeAttribute('class')});
+  const vb=svg.viewBox.baseVal,W=1000,H=Math.round(W*vb.height/vb.width);
+  clone.setAttribute('width',W);clone.setAttribute('height',H);clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
+  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(clone));
+  await img.decode();return {img,W,H}}
+function summaryLines(C){const L=[];const len=g=>`총장 ${g.len}cm`;
+  if(C.T)L.push(['--c-top',`상의 ${len(C.T.g)}`,C.T.hemTxt]);if(C.O)L.push(['--c-outer',`아우터 ${len(C.O.g)}`,C.O.hemTxt]);
+  if(C.P)L.push(['--c-bot',`${C.P.kind==='skirt'?'스커트':'바지'} ${len(C.P.g)}`,C.P.hemTxt]);
+  [[C.T,'상의'],[C.O,'아우터'],[C.P,C.P&&C.P.kind==='skirt'?'스커트':'바지']].forEach(([T,n])=>{if(T&&T.alt)L.push(['--c-alt',`B안 ${n} 총장 ${T.alt.len}cm`,T.alt.hemTxt])});
+  return L}
+async function makeCard(){const f=await figureImage();if(!f)return null;const C=lastC,lines=summaryLines(C),b=state.body;
+  const CW=1080,pad=48,font=css('--f-body')||'sans-serif',lh=50,headH=pad+60+lines.length*lh+24;
+  const fw=CW-pad*2,fh=Math.min(Math.round(fw*f.H/f.W),1500),fwe=Math.round(fh*f.W/f.H),CH=headH+fh+90;
+  const cv=document.createElement('canvas');cv.width=CW;cv.height=CH;const g=cv.getContext('2d');
+  g.fillStyle=css('--panel');g.fillRect(0,0,CW,CH);
+  g.fillStyle=css('--stage');g.beginPath();g.roundRect?g.roundRect(pad-16,headH-8,CW-pad*2+32,fh+16,20):g.rect(pad-16,headH-8,CW-pad*2+32,fh+16);g.fill();
+  g.fillStyle=css('--ink');g.font=`700 40px ${font}`;g.textBaseline='alphabetic';g.fillText('이 옷 기장 어때?',pad,pad+40);
+  g.fillStyle=css('--muted');g.font=`400 26px ${font}`;g.textAlign='right';g.fillText(`키 ${b.h}cm 기준`,CW-pad,pad+38);g.textAlign='left';
+  lines.forEach(([cv2,a,t],i)=>{const y=pad+60+lh*(i+1)-10;g.fillStyle=css(cv2);g.fillRect(pad,y-24,22,22);
+    g.fillStyle=css('--ink');g.font=`600 30px ${font}`;g.fillText(a,pad+36,y-2);const aw=g.measureText(a).width;
+    g.fillStyle=css('--muted');g.font=`400 28px ${font}`;g.fillText(' · '+t,pad+36+aw,y-2)});
+  g.drawImage(f.img,(CW-fwe)/2,headH,fwe,fh);
+  g.fillStyle=css('--muted');g.font=`500 24px ${font}`;g.textAlign='center';g.fillText('마네킹 드레이프 3D',CW/2,CH-36);
+  return cv.toDataURL('image/png')}
+function closeModal(){const m=document.getElementById('sharemodal');if(m)m.remove();shareBtn.focus()}
+async function openShare(){shareBtn.disabled=true;let url=null;try{url=await makeCard()}catch(e){url=null}shareBtn.disabled=false;
+  if(!url){toast('이미지를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.');return}
+  const b64=url.split(',')[1],app=window.AndroidApp,fname=`mannequin-drape-${new Date().toISOString().slice(0,10)}.png`;
+  const m=el(`<div class="modal" id="sharemodal" role="dialog" aria-modal="true" aria-labelledby="sharetitle"><div class="box">
+    <h3 id="sharetitle">이미지 저장·공유</h3><img alt="공유할 이미지 미리보기" src="${url}">
+    <div class="row2"><button type="button" class="btn" id="sh-share">공유하기</button><button type="button" class="btn ghost" id="sh-save">${app?'갤러리에 저장':'이미지 저장'}</button></div>
+    <button type="button" class="btn ghost" id="sh-close">닫기</button></div></div>`);
+  document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m)closeModal()});
+  m.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+  m.querySelector('#sh-close').onclick=closeModal;
+  const blobFile=async()=>new File([await (await fetch(url)).blob()],fname,{type:'image/png'});
+  m.querySelector('#sh-share').onclick=async()=>{
+    if(app){const r=app.shareImage(b64);if(r!=='ok')toast('공유 화면을 열지 못했어요');return}
+    try{const file=await blobFile();if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'마네킹 드레이프 3D'});return}}catch(e){if(e&&e.name==='AbortError')return}
+    toast('이 브라우저는 바로 공유를 지원하지 않아요. 이미지 저장 후 보내 주세요.')};
+  m.querySelector('#sh-save').onclick=async()=>{
+    if(app){const r=app.saveImage(b64);toast(r==='ok'?'사진 앱의 MannequinDrape 앨범에 저장했어요':r==='shared'?'공유 화면에서 저장할 곳을 골라 주세요':'저장하지 못했어요');return}
+    const a=document.createElement('a');a.href=url;a.download=fname;document.body.appendChild(a);a.click();a.remove();toast('이미지를 내려받았어요')};
+  m.querySelector('#sh-share').focus()}
+shareBtn.onclick=openShare;
+
 let raf=0;
 function update(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{save();lastC=compute();report(lastC);legend(lastC);draw()})}
 function setBig(v){state.big=v;stageEl.classList.toggle('big',v);sizeBtn.textContent=v?'그림 작게':'그림 크게';sizeBtn.setAttribute('aria-pressed',v)}

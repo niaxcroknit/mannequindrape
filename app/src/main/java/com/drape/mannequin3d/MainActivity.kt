@@ -1,9 +1,17 @@
 package com.drape.mannequin3d
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ContentValues
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -11,9 +19,11 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
+import java.io.File
 
 /**
  * 앱 화면은 app/src/main/assets/index.html 한 장이에요.
@@ -55,6 +65,8 @@ class MainActivity : ComponentActivity() {
                     request.url.host != WebViewAssetLoader.DEFAULT_DOMAIN
             }
         }
+        // 웹 화면의 "이미지 저장·공유" 버튼이 부르는 기능 (window.AndroidApp)
+        webView.addJavascriptInterface(ImageBridge(), "AndroidApp")
         root.addView(webView)
         root.setBackgroundColor(getColor(R.color.page_bg))
         setContentView(root)
@@ -74,6 +86,52 @@ class MainActivity : ComponentActivity() {
             webView.restoreState(savedInstanceState)
         } else {
             webView.loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/index.html")
+        }
+    }
+
+    /** 웹 화면에서 만든 PNG(base64)를 공유하거나 갤러리에 저장해요. 인터넷은 쓰지 않아요. */
+    inner class ImageBridge {
+        @JavascriptInterface
+        fun shareImage(base64: String): String = try {
+            val dir = File(cacheDir, "shared").apply { mkdirs() }
+            val file = File(dir, "mannequin-drape.png").apply { writeBytes(Base64.decode(base64, Base64.DEFAULT)) }
+            val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newRawUri("", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            runOnUiThread { startActivity(Intent.createChooser(send, "이미지 공유")) }
+            "ok"
+        } catch (e: Exception) {
+            "fail"
+        }
+
+        @JavascriptInterface
+        fun saveImage(base64: String): String {
+            // 안드로이드 9 이하는 저장 권한 없이 사진 앱에 넣을 수 없어서 공유 화면으로 대신해요
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                return if (shareImage(base64) == "ok") "shared" else "fail"
+            }
+            return try {
+                val bytes = Base64.decode(base64, Base64.DEFAULT)
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, "mannequin-drape-${System.currentTimeMillis()}.png")
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/MannequinDrape")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: return "fail"
+                contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: return "fail"
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                contentResolver.update(uri, values, null, null)
+                "ok"
+            } catch (e: Exception) {
+                "fail"
+            }
         }
     }
 
