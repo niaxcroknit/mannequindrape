@@ -629,7 +629,8 @@ function guideToggle(kind){const wrap=el('<div style="display:flex;flex-directio
   const bt=el(`<button type="button" class="linkbtn" aria-expanded="false" style="align-self:flex-start">${GUIDE[kind].title} 보기</button>`);
   const box=el(`<div class="guide" hidden></div>`);
   bt.onclick=()=>{const open=box.hidden;box.hidden=!open;bt.setAttribute('aria-expanded',open);bt.textContent=GUIDE[kind].title+(open?' 접기':' 보기');
-    if(open){const g=GUIDE[kind];box.innerHTML=guideSvg(kind)+`<ol>${g.steps.map(t=>`<li>${t}</li>`).join('')}</ol><p class="tip">${g.tip}</p>`}};
+    if(open){const g=GUIDE[kind];box.innerHTML=guideSvg(kind)+`<ol>${g.steps.map(t=>`<li>${t}</li>`).join('')}</ol><p class="tip">${g.tip}</p>`;
+      requestAnimationFrame(()=>{try{box.scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}})}};
   wrap.appendChild(bt);wrap.appendChild(box);return wrap}
 
 /* ---------- 옷 보관함 ---------- */
@@ -637,13 +638,17 @@ const CLOSET_KEYS={top:['kind','len','sh','ch','sl'],outer:['len','sh','ch','sl'
 function closetMeta(cat,d){if(cat==='bot')return d.kind==='skirt'?`스커트 · 총장 ${d.len}cm`:`바지 · 총장 ${d.len}cm · 밑위 ${d.rise}cm`;
   return `${cat==='top'?(d.kind==='short'?'반소매':'긴소매'):'아우터'} · 총장 ${d.len}cm · 소매 ${d.sl}cm`}
 function closetBox(cat){const g=state[cat],box=el('<div class="closet"></div>');
-  box.appendChild(lab('보관함'));
+  const cnt=state.closet.filter(i=>i.cat===cat).length;
+  box.appendChild(lab(cnt?`보관함 (${cnt})`:'보관함'));
   if(g.on){const row=el(`<div class="saverow"><label for="${cat}-save-name" class="label" style="position:absolute;left:-9999px">저장할 이름</label><input id="${cat}-save-name" class="txt" type="text" maxlength="20" placeholder="이름 (예: 블랙 롱코트)"><button type="button" class="btn">지금 옷 저장</button></div>`);
     const inp=row.querySelector('input');
     row.querySelector('button').onclick=()=>{const d={};CLOSET_KEYS[cat].forEach(k=>{if(g[k]!==undefined)d[k]=g[k]});
       const name=inp.value.trim()||closetMeta(cat,d).split(' · ').slice(0,2).join(' ');
+      const same=state.closet.find(i=>i.cat===cat&&i.name===name);
+      if(same){same.data=d;state.closet=[same,...state.closet.filter(i=>i!==same)];save();renderPane();toast(`'${name}' 새 치수로 바꿔 저장했어요`);return}
       state.closet.unshift({id:Date.now(),cat,name,data:d});if(state.closet.length>40)state.closet.length=40;
       save();renderPane();toast(`'${name}' 보관함에 저장했어요`)};
+    inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();row.querySelector('button').click()}};
     box.appendChild(row)}
   const items=state.closet.filter(i=>i.cat===cat);
   if(!items.length)box.appendChild(note('고민 중인 옷을 이름 붙여 저장해 두면 여기서 다시 입혀 보거나 B안으로 비교할 수 있어요.'));
@@ -652,6 +657,10 @@ function closetBox(cat){const g=state[cat],box=el('<div class="closet"></div>');
     mk('입혀 보기','',()=>{Object.assign(g,{on:true},it.data);delete g.label;renderPane();update();toast(`'${it.name}' 입혔어요`)});
     const sameKind=cat!=='bot'||(g.on&&g.kind===it.data.kind);
     if(g.on&&sameKind)mk('B안으로 비교','ghost',()=>{g.alt={...g.alt,on:true,len:it.data.len};if(it.data.sl!==undefined)g.alt.sl=it.data.sl;renderPane();update();toast(`'${it.name}' B안으로 겹쳤어요`)});
+    mk('이름 바꾸기','ghost',()=>{const nm=c.querySelector('.nm');if(nm.querySelector('input'))return;
+      const inp=el(`<input class="txt" type="text" maxlength="20" aria-label="새 이름">`);inp.value=it.name;nm.textContent='';nm.appendChild(inp);inp.focus();inp.select();
+      let done=false;const fin=ok=>{if(done)return;done=true;const v=inp.value.trim();if(ok&&v&&v!==it.name){it.name=v;save();toast(`'${v}'(으)로 바꿨어요`)}renderPane()};
+      inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();fin(true)}else if(e.key==='Escape')fin(false)};inp.onblur=()=>fin(true)});
     const del=mk('삭제','ghost',()=>{if(del.dataset.armed){state.closet=state.closet.filter(x=>x.id!==it.id);save();renderPane();return}
       del.dataset.armed='1';del.textContent='한 번 더 누르면 삭제';del.className='btn sm warn';setTimeout(()=>{if(del.isConnected){delete del.dataset.armed;del.textContent='삭제';del.className='btn sm ghost'}},3000)});
     box.appendChild(c)});
